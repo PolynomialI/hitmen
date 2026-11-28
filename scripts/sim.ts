@@ -198,6 +198,22 @@ for (const mode of ['original', 'scrimmage', 'teams', 'winter', 'ranked'] as Gam
   assert(E.isLocked('feint') && E.isLocked('brawl'), 'both kinds are chained');
   console.log('rules: Staged Brawl', seen.B.join(' '), '(seen by the others)');
 }
+// ---- A Scrying Orb near the end of the deck shows only the cards left, to its player and to everyone else.
+{
+  const seats: SeatInfo[] = ['A', 'B'].map((id, i) => ({ id, name: id, isBot: false, seat: i, epithet: '', cloak: '#000' }));
+  const host = new Host({ mode: 'original', deck: 'original', seed: 5, ...DEFAULT_TIMERS, turnMs: null, handSize: 5 }, seats, { first: 'A', hands: { A: ['scry'], B: [] }, deck: ['slip', 'hand'] });
+  const seen: Record<string, { count?: number; cards?: number }> = {};
+  for (const id of ['A', 'B']) host.listen(id, (e) => e.e === 'scry' && (seen[id] = { count: e.count, cards: e.cards?.length }));
+  let now = 0;
+  host.start(now);
+  const E = host.engine;
+  for (let i = 0; i < 4000 && !(E.phase === 'turn' && !E.view('A', now).busy); i++) host.tick((now += 50));
+  assert(host.act('A', { t: 'play', cardId: E.player('A')!.hand.find((c) => c.type === 'scry')!.id }, now).ok, 'A plays the Scrying Orb');
+  for (let i = 0; i < 4000 && !seen.B; i++) host.tick((now += 50));
+  assert(seen.A?.cards === 2 && seen.A.count === 2, 'A sees the two cards left: ' + JSON.stringify(seen.A));
+  assert(seen.B?.count === 2 && seen.B.cards === undefined, 'B sees two cards being looked at (not which): ' + JSON.stringify(seen.B));
+  console.log('rules: Scrying Orb with two cards left shows two', JSON.stringify(seen));
+}
 // ---- Every card has a face (CARD_ORDER builds the textures and the Codex) and a place in a sorted hand.
 for (const t of Object.keys(CARD_DEFS) as CardType[]) {
   assert(CARD_ORDER.includes(t), `${t} is missing from CARD_ORDER (it would have no face texture)`);

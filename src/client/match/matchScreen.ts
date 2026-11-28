@@ -13,6 +13,7 @@ import { toast } from '../ui/hud';
 import { profile } from '../ui/profile';
 import { lookFromProfile } from '../cosmetics/apply';
 import { makeText, type Station } from '../world/tavern';
+import { STAGE } from '../world/stage';
 import { paint } from '../gfx/textures';
 import { attention, clearAttention } from '../ui/attention';
 import { FONT3D } from '../world/fonts3d';
@@ -135,6 +136,10 @@ export class MatchScreen implements Screen {
   private actionEl: HTMLElement;
   private countdownEl: HTMLElement;
   private badgeEl: HTMLElement;
+  /** The reaction ("Nope") countdown: a ring above your hand. */
+  private nopeEl: HTMLElement;
+  private nopeArc: SVGCircleElement;
+  private nopeNum: HTMLElement;
   private statusEl: HTMLElement;
   private hideUi: HTMLElement | null = null;
   private previewLock = 0;
@@ -180,8 +185,14 @@ export class MatchScreen implements Screen {
     this.actionEl = h('div', { style: 'position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);' });
     this.countdownEl = h('div', { class: 'countdown' });
     this.badgeEl = h('div', { class: 'status-rack' });
+    this.nopeEl = h('div', {
+      class: 'nope-timer',
+      html: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle cx="50" cy="50" r="44" class="arc" pathLength="100" transform="rotate(-90 50 50)"/></svg><b></b>`,
+    });
+    this.nopeArc = this.nopeEl.querySelector('.arc') as SVGCircleElement;
+    this.nopeNum = this.nopeEl.querySelector('b') as HTMLElement;
     this.statusEl = h('div', { class: 'status-strip' });
-    this.ui = h('div', { class: 'layer' }, this.statusEl, this.hintEl, this.previewEl, this.actionEl, this.countdownEl, this.badgeEl);
+    this.ui = h('div', { class: 'layer' }, this.statusEl, this.hintEl, this.previewEl, this.actionEl, this.countdownEl, this.badgeEl, this.nopeEl);
     nav.layer.append(this.ui);
 
     this.staticPicks.push(
@@ -663,7 +674,9 @@ export class MatchScreen implements Screen {
     if (this.phase === 'rescue' && this.isMe(this.doomed)) {
       mark('angel');
       if (this.sync?.last === 'angel') mark('glass');
-    }
+      // The cards that can save you glow white; the rest go dark.
+      this.hand.spotlight = new Set(this.hand.highlight);
+    } else this.hand.spotlight = null;
     if (this.phase === 'give' && this.give?.from === this.me) this.hand.cards.forEach((c) => c.card && this.hand.highlight.add(c.card.id));
     const p = this.pending;
     if (this.canReact() && p) {
@@ -779,7 +792,8 @@ export class MatchScreen implements Screen {
   private enterAim(kind: AimKind, options: PlayerId[], self: boolean): void {
     this.aiming = kind;
     audio.play('whoosh', { vol: 0.6 });
-    this.hand.lowered = 1;
+    // Your cards slide right off the bottom of the screen: nothing in the way of the marks (your own place included).
+    this.hand.lowered = 1.9;
     this.hand.hovered = null;
     this.hidePreview();
     this.table.setMarkers(options, self);
@@ -861,7 +875,7 @@ export class MatchScreen implements Screen {
       case 'pass':
         return this.onPass(ev.from, ev.to, ev.card);
       case 'scry':
-        return this.onScry(ev.player, ev.cards, ev.ms);
+        return this.onScry(ev.player, ev.cards, ev.ms, ev.count);
       case 'scryEnd':
         return this.onScryEnd();
       case 'shuffle':
@@ -1256,12 +1270,15 @@ export class MatchScreen implements Screen {
     } else await this.giveToSeat(to, cm, 0.6);
   }
 
-  private async onScry(player: PlayerId, cards: Card[] | undefined, ms: number): Promise<void> {
+  private async onScry(player: PlayerId, cards: Card[] | undefined, ms: number, count?: number): Promise<void> {
     this.phase = 'scry';
     const from = this.deckX();
     this.scryMeshes = [];
     const visible = !!cards;
-    for (let i = 0; i < 3; i++) this.scryMeshes.push(this.newCard(visible ? (cards![i] ?? null) : null, from, visible ? 'hand' : 'table'));
+    // Only as many as the deck still holds (one or two near the end), for the player and the onlookers alike.
+    const n = visible ? cards!.length : (count ?? 3);
+    const mid = (n - 1) / 2;
+    for (let i = 0; i < n; i++) this.scryMeshes.push(this.newCard(visible ? cards![i] : null, from, visible ? 'hand' : 'table'));
     // A violet glow wells up from the deck and the top cards peel off one after another.
     const fl = this.fx.flash(this.table.deckTopWorld(), new THREE.Color(1.8, 0.8, 3), 0.6);
     void tweens.to(0.9, (k) => ((fl.material as THREE.SpriteMaterial).opacity = Math.sin(k * Math.PI) * 0.8)).then(() => this.fx.group.remove(fl));
@@ -1269,7 +1286,7 @@ export class MatchScreen implements Screen {
     const rise = (cm: CardMesh, i: number, to: () => XForm) =>
       tweens.wait(i * 0.12).then(() => this.peel(cm, this.app.gfx.camera.position, 0.14)).then(() => flyCurve(cm.root, to, 0.5, { lift: 0.16, trail: { fx: this.fx, color: '#c79aff', every: 0.08 } }));
     if (visible) {
-      const jobs = this.scryMeshes.map((cm, i) => rise(cm, i, () => this.camX((i - 1) * 0.165, 0.05 - Math.abs(i - 1) * 0.012, 0.62 + Math.abs(i - 1) * 0.02, 1.05)));
+      const jobs = this.scryMeshes.map((cm, i) => rise(cm, i, () => this.camX((i - mid) * 0.165, 0.05 - Math.abs(i - mid) * 0.012, 0.62 + Math.abs(i - mid) * 0.02, 1.05)));
       await Promise.all(jobs);
       this.hand.lowered = 0.6;
       this.scryMeshes.forEach((cm) => {
@@ -1288,7 +1305,7 @@ export class MatchScreen implements Screen {
     } else {
       const sv = this.table.seat(player);
       const jobs = this.scryMeshes.map((cm, i) => {
-        const p = this.table.deckPos.clone().add(V(0.05, 0.24, (i - 1) * 0.13));
+        const p = this.table.deckPos.clone().add(V(0.05, 0.24, (i - mid) * 0.13));
         const dummy = new THREE.Object3D();
         dummy.position.copy(p);
         dummy.lookAt(sv ? sv.figure.root.position.clone().add(V(0, 0.5, 0)) : p.clone().add(V(1, 0, 0)));
@@ -1846,12 +1863,15 @@ export class MatchScreen implements Screen {
       });
       app.gfx.grade.u('uDanger').value = 1;
       this.table.meGone = true;
-      await tweens.to(0.24, (k) => {
-        app.rig.offset.set(0, -0.95 * k, 0.45 * k);
-        app.rig.targetOffset.set(0, -0.8 * k, 1.7 * k);
-      }, { ease: ease.inQuad });
-      audio.play('thud', { vol: 1.3 });
-      app.rig.shake(0.08);
+      audio.play('whoosh', { vol: 1.2 });
+      await tweens.to(0.75, (k) => {
+        // Back and up out of the chair, then down: the view swings up to the rafters and over.
+        const up = Math.sin(k * Math.PI) * 1.5 - k * k * 1.25;
+        app.rig.offset.set(-2.4 * k, up, 0.6 * k);
+        app.rig.targetOffset.set(-2.4 * k - 3.2 * Math.sin(k * Math.PI), up + 3.4 * Math.sin(k * Math.PI * 0.9) - 1.2 * k, 1.6 * k);
+      }, { ease: ease.linear });
+      audio.play('thud', { vol: 1.5 });
+      app.rig.shake(0.12);
       await tweens.to(0.9, (k) => (app.gfx.grade.u('uFade').value = k * 0.95));
       await tweens.wait(0.4);
     } else if (sv) {
@@ -1876,35 +1896,58 @@ export class MatchScreen implements Screen {
         const q = Q_FLAT_DOWN.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.random() * 6));
         void this.fly(c.root, () => ({ p, q, s: 1 }), 0.3 + Math.random() * 0.2, { arc: 0.16 });
       });
-      // Thrown out of the chair: the head snaps over, then the whole body slams to the floor.
+      // Blown clean out of the chair: a jolt, then the body is thrown across the room in a tumbling arc, crashes down
+      // on the stage, while the chair goes over backwards.
       const r0 = f.root.position.clone();
       const q0 = f.root.quaternion.clone();
-      const axis = sv.out.clone().multiplyScalar(-dirSign);
       const turn = new THREE.Quaternion();
+      // Thrown over the table and across the room onto the far side of the stage, so the whole flight crosses your view.
+      const S = STAGE;
+      const r0z = f.root.position.z;
+      const across = (r0z < S.ZC ? 1 : -1) * (1.5 + Math.random() * 0.6);
+      const end = V(S.PX + 1.2 + Math.random() * 0.9, S.SF + 0.3, Math.max(S.Z0 + 0.4, Math.min(S.Z1 - 0.4, S.ZC + across)));
+      const away = end.clone().sub(f.root.position).setY(0).normalize();
+      const axis = new THREE.Vector3(0, 1, 0).cross(away).normalize();
       await tweens.to(0.07, (k) => {
-        f.root.position.copy(r0).addScaledVector(side, 0.1 * k).add(V(0, 0.04 * k, 0));
-        f.root.quaternion.copy(q0).premultiply(turn.setFromAxisAngle(axis, 0.35 * k));
+        f.root.position.copy(r0).addScaledVector(away, 0.12 * k).add(V(0, 0.06 * k, 0));
+        f.root.quaternion.copy(q0).premultiply(turn.setFromAxisAngle(axis, 0.4 * k));
       }, { ease: ease.outQuad });
       const r1 = f.root.position.clone();
-      await tweens.to(0.22, (k) => {
-        f.root.position.copy(r1).addScaledVector(side, 0.45 * k).addScaledVector(sv.out, 0.12 * k).setY(r1.y + (0.28 - r1.y) * k);
-        f.root.quaternion.copy(q0).premultiply(turn.setFromAxisAngle(axis, 0.35 + 1.22 * k));
-      }, { ease: ease.inQuad });
-      audio.play('thud', { vol: 1.3 });
-      app.rig.shake(0.05);
-      this.fx.burst({ at: f.root.position.clone().setY(0.05), count: 16, color: '#9a8a74', kind: 'blood', speed: 0.5, up: 0.4, life: 0.8, size: 0.05, gravity: 0.2 });
-      // The chair rocks back from the blow.
       const c0 = sv.chair.quaternion.clone();
-      void tweens.to(0.35, (k) => sv.chair.quaternion.copy(c0).premultiply(turn.setFromAxisAngle(axis, -Math.sin(k * Math.PI) * 0.18)));
+      const cp0 = sv.chair.position.clone();
+      void tweens.to(0.45, (k) => {
+        sv.chair.quaternion.copy(c0).premultiply(turn.setFromAxisAngle(axis, 1.35 * k));
+        sv.chair.position.copy(cp0).addScaledVector(away, 0.35 * k);
+      }, { ease: ease.outBack });
+      audio.play('whoosh', { vol: 1.2 });
+      let trail = 0;
+      await tweens.to(1.15, (k) => {
+        f.root.position.lerpVectors(r1, end, k);
+        // High enough to clear the table and players, low enough to stay in your view.
+        f.root.position.y += Math.sin(k * Math.PI) * 0.7;
+        f.root.quaternion.copy(q0).premultiply(turn.setFromAxisAngle(axis, 0.4 + k * Math.PI * 4.6));
+        if (k - trail > 0.06) {
+          trail = k;
+          this.fx.burst({ at: f.root.position.clone().add(V(0, 0.5, 0)), count: 4, color: '#6e0606', kind: 'blood', speed: 0.4, life: 0.9, size: 0.02, gravity: -6, drag: 0.3 });
+        }
+      }, { ease: ease.linear });
+      audio.play('thud', { vol: 1.5 });
+      app.rig.shake(0.09);
+      this.fx.burst({ at: end.clone().setY(end.y - 0.25), count: 26, color: '#9a8a74', kind: 'blood', speed: 0.9, up: 0.6, life: 0.9, size: 0.06, gravity: 0.3 });
+      this.fx.burst({ at: end.clone(), count: 20, color: '#6e0606', kind: 'blood', speed: 1.2, up: 0.3, life: 0.9, size: 0.024, gravity: -5 });
       const q1 = f.root.quaternion.clone();
-      await tweens.to(0.16, (k) => f.root.quaternion.copy(q1).premultiply(turn.setFromAxisAngle(axis, -Math.sin(k * Math.PI) * 0.1)));
+      const r2 = f.root.position.clone();
+      await tweens.to(0.22, (k) => {
+        f.root.quaternion.copy(q1).premultiply(turn.setFromAxisAngle(axis, Math.sin(k * Math.PI) * 0.25));
+        f.root.position.copy(r2).add(V(0, Math.sin(k * Math.PI) * 0.12, 0));
+      });
       this.allLook(sv.pos.clone().setY(0.2), player, 0.2);
       sv.alive = false;
       sv.name.visible = false;
       sv.badge.visible = false;
       sv.wardOn = false;
-      // A beat on the floor, then they are gone and the table closes up round the living.
-      await tweens.wait(0.85);
+      // A beat where they fell, then they are gone and the table closes up round the living.
+      await tweens.wait(0.6);
       this.allLook(null);
       await Promise.all([this.table.vanish(player), ...dropped.map((c) => tweens.to(0.4, (k) => c.root.scale.setScalar(Math.max(0.001, 1 - k)), { ease: ease.inCubic }))]);
       dropped.forEach((c) => c.dispose());
@@ -2139,7 +2182,16 @@ export class MatchScreen implements Screen {
     }
     this.fx.update(dt);
     const now = performance.now();
-    if (this.windowEnd > now) this.table.setRing((this.windowEnd - now) / this.windowLen, 1);
+    // The time left to answer the card just played: a ring above your hand (the one on the table hid under the pile).
+    const left = this.windowEnd - now;
+    const open = left > 0 && this.phase === 'reaction';
+    this.nopeEl.classList.toggle('on', open);
+    if (open) {
+      const k = left / this.windowLen;
+      this.nopeArc.style.strokeDashoffset = String(100 * (1 - k));
+      this.nopeEl.classList.toggle('low', k < 0.35);
+      this.nopeNum.textContent = (left / 1000).toFixed(1);
+    }
     this.table.clock.frac = this.turnEnd && this.turnLen ? clamp((this.turnEnd - now) / this.turnLen, 0, 1) : -1;
     if (this.rescueEnd > now && this.phase === 'rescue') {
       const left = Math.ceil((this.rescueEnd - now) / 1000);

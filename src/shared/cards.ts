@@ -252,7 +252,7 @@ export const CARD_DEFS: Record<CardType, CardDef> = {
   aegis: {
     type: 'aegis',
     name: 'Aegis',
-    text: 'Ward a player. The next card that marks them fizzles. Teams only.',
+    text: 'Shield yourself or a teammate. The next Bounty, Warband, Pickpocket or Mistletoe played on them does nothing. Teams only.',
     flavour: 'A shield is just a door you carry with you.',
     color: '#b8a040',
     shade: '#3e3410',

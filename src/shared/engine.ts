@@ -468,7 +468,7 @@ export class Engine {
       case 'scry': {
         const cards = this.deck.slice(0, 3);
         this.phase = 'scry';
-        this.emit({ e: 'scry', player: p.id, ms: this.cfg.scryMs, secret: this.sec([[p.id, { cards }]]) });
+        this.emit({ e: 'scry', player: p.id, ms: this.cfg.scryMs, count: cards.length, secret: this.sec([[p.id, { cards }]]) });
         this.deadline = this.busyUntil + this.cfg.scryMs;
         return;
       }

@@ -249,6 +249,18 @@ Second chat:
 39. > make it so when you have as many cards as you do in thsi screenshot it doesnt curve so much like this. I want the
     > card layout more straight
     A big hand spreads the same small total bend over all its cards (nearly straight); six or so keep their curve.
+40. > Make the description for aegis more clear. When you hover over a card, its currently a little too large. make it
+    > so the clock doesnt have to spin around the full table when you have 2 or more turns. Make it so when there are 1
+    > or 2 cards in the deck left, the scying orb only shows you 1 or 2 cards, and the animation for the other players
+    > also matches ... Smoothly hide your cards below the screen when you go into target mode ... make the timer for
+    > the nope appear as a circle above the cards ... Make the targetting arrows a little bit larger. When you pull a
+    > hooded hand, make it so the angel glows white (not too over exposed ...), but the other cards should go dark,
+    > unless its mirror and there is a mirrorable angel ... Make the death animation much more dramatic, the player
+    > should fly out of their seat and over the entire room when shot.
+    Then: "the arrow pointing at yourself is not oriented correctly" (it pointed sideways; now down like the others).
+    All done as asked; the scry event carries a `count` so onlookers see 1-2 cards too. The thrown body always lands on
+    the far side of the stage so the whole flight crosses your view (a throw straight away from the table left the
+    screen at once).
 
 ## How work was verified
 

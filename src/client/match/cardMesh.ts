@@ -206,7 +206,7 @@ export class CardMesh {
   private tex: CardTexSet;
   private ownMat: THREE.MeshStandardMaterial | null = null;
   /** The last tint (reapplied when your hand's glow changes). */
-  private tinted: [number, number, number, number] = [1, 1, 1, 0];
+  private tinted: [number, number, number, number, number] = [1, 1, 1, 0, 0];
   /** Free-form per-card animation state. */
   hover = 0;
   hoverTarget = 0;
@@ -248,8 +248,8 @@ export class CardMesh {
     this.setCard(this.card);
   }
 
-  /** Per-card tint (dim when cancelled, warm glow when playable). */
-  tint(r: number, g: number, b: number, emissive = 0): void {
+  /** Per-card tint (dim when cancelled, warm glow when playable; \`white\`: a white glow, the rescue spotlight). */
+  tint(r: number, g: number, b: number, emissive = 0, white = 0): void {
     if (!this.card) return;
     if (!this.ownMat) {
       this.ownMat = (this.face.material as THREE.MeshStandardMaterial).clone();
@@ -260,9 +260,9 @@ export class CardMesh {
       this.ownMat.emissive.setRGB(PILE_GLOW * r + emissive, PILE_GLOW * g + emissive * 0.7, PILE_GLOW * b + emissive * 0.3);
       return;
     }
-    this.tinted = [r, g, b, emissive];
+    this.tinted = [r, g, b, emissive, white];
     this.ownMat.color.setRGB(r, g, b);
-    if (this.ownMat.emissiveMap) this.ownMat.emissive.setRGB(handGlow.r * r + emissive, handGlow.g * g + emissive * 0.7, handGlow.b * b + emissive * 0.3);
+    if (this.ownMat.emissiveMap) this.ownMat.emissive.setRGB(handGlow.r * r + emissive + white, handGlow.g * g + emissive * 0.7 + white, handGlow.b * b + emissive * 0.3 + white);
   }
 
   /** A tinted card in your hand follows the hand's glow too. */

@@ -30,6 +30,15 @@ export class HandView {
   /** Lowered while the player aims or watches a cinematic. */
   lowered = 0;
   private loweredK = 0;
+  /**
+   * The Hooded Hand is upon you: these cards (the ones that can save you) glow white with a halo, every other card
+   * goes dark. null: no spotlight.
+   */
+  spotlight: Set<number> | null = null;
+  private spotKey = '';
+  private halos = new Map<CardMesh, THREE.Mesh>();
+  private haloMat: THREE.MeshBasicMaterial | null = null;
+
   /** 1 on your turn (the cards light up brighter and whiter), 0 otherwise. */
   turnLit = 0;
   private turnLitK = -1;
@@ -78,10 +87,10 @@ export class HandView {
     const chFull = CARD_H * full;
     // A shrunken (large) hand keeps its top edge where a normal hand's is, so its smaller cards show more of themselves.
     const rest = -halfH + chFull * 0.86 - ch * 0.5;
-    const y = rest - arc + hover * (-halfH + chFull * 0.68 - rest) - lowered;
+    const y = rest - arc + hover * (-halfH + chFull * 0.6 - rest) - lowered;
     const z = -this.dist + i * 0.0024 + hover * 0.04;
     const r = new THREE.Euler(-0.08 * (1 - hover), 0, -u * 0.11 * (1 - hover));
-    return { p: new THREE.Vector3(x, y, z), r, s: s + (full * 1.14 - s) * hover };
+    return { p: new THREE.Vector3(x, y, z), r, s: s + (full * 1.06 - s) * hover };
   }
 
   /** Camera-space transform for a card at slot i (used for flights into the hand). */
@@ -114,6 +123,7 @@ export class HandView {
     if (i < 0) return null;
     const cm = this.cards[i];
     this.cards.splice(i, 1);
+    this.setHalo(cm, false);
     if (this.hovered === cm) this.hovered = null;
     scene.attach(cm.root);
     const lk = cm.root.getObjectByName('lock');
@@ -178,6 +188,12 @@ export class HandView {
   update(dt: number): void {
     this.t += dt;
     this.loweredK = damp(this.loweredK, this.lowered, 6, dt);
+    const key = this.spotlight ? [...this.spotlight].join(',') + '|' + this.cards.map((c) => c.card?.id).join(',') : '';
+    if (key !== this.spotKey) {
+      this.spotKey = key;
+      this.applySpotlight();
+    }
+    if (this.haloMat) this.haloMat.opacity = 0.5 + Math.sin(this.t * 3.2) * 0.14;
     const lit = this.turnLitK < 0 ? this.turnLit : damp(this.turnLitK, this.turnLit, 10, dt);
     if (Math.abs(lit - this.turnLitK) > 0.002) {
       this.turnLitK = lit;
@@ -198,6 +214,49 @@ export class HandView {
       const sc = sl.s;
       c.root.scale.setScalar(c.root.scale.x + (sc - c.root.scale.x) * k);
     }
+  }
+
+  private applySpotlight(): void {
+    for (const c of this.cards) {
+      const on = !!this.spotlight && !!c.card && this.spotlight.has(c.card.id);
+      this.setHalo(c, on);
+      if (!this.spotlight) {
+        // Back to normal (a shackled card keeps its dark tint).
+        const locked = !!c.card && faceOf(c.card.type) === this.lockedType;
+        if (locked) c.tint(0.42, 0.42, 0.48);
+        else c.tint(1, 1, 1);
+      } else if (on) c.tint(1, 1, 1, 0, 0.26);
+      else c.tint(0.26, 0.26, 0.3);
+    }
+  }
+
+  /** A soft white halo behind a card. */
+  private setHalo(c: CardMesh, on: boolean): void {
+    const had = this.halos.get(c);
+    if (!on) {
+      if (had) c.root.remove(had);
+      this.halos.delete(c);
+      return;
+    }
+    if (had) return;
+    if (!this.haloMat) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 128;
+      const x = cv.getContext('2d')!;
+      const g = x.createRadialGradient(64, 64, 18, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,0.9)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(cv);
+      this.haloMat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.3, 1.3, 1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W * 1.7, CARD_H * 1.45), this.haloMat);
+    m.position.z = -0.006;
+    m.renderOrder = -1;
+    c.root.add(m);
+    this.halos.set(c, m);
   }
 
   dispose(): void {

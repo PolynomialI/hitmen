@@ -39,7 +39,8 @@ export const DUR = {
   rescue: 1950,
   hidePrompt: 220,
   hidden: 1120,
-  slain: 2850,
+  // The knockout: the shot player is thrown across the room before the table closes up.
+  slain: 3500,
   over: 400,
 } as const;
 

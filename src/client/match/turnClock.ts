@@ -167,6 +167,9 @@ export class TurnClock {
   async goTo(target: number, dir: 1 | -1, turnsLeft: number, quiet = false): Promise<void> {
     const TWO = Math.PI * 2;
     let delta = (((target - this.angle) % TWO) + TWO) % TWO; // 0..2π clockwise
+    // Already there (another turn for the same player): rounding can put the target a hair "behind" the clock, which
+    // used to send it on a full lap round the table.
+    if (delta < 0.01 || delta > TWO - 0.01) delta = 0;
     if (dir < 0 && delta > 0) delta -= TWO;
     this.setTurns(turnsLeft);
     const id = ++this.journey;

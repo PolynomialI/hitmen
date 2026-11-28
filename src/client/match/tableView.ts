@@ -192,7 +192,8 @@ export class TableView {
 
     this.selfMarker = this.makeMarker();
     this.selfMarker.position.set(T.x - 0.78, top + 0.002, T.z);
-    this.selfMarker.rotation.z = Math.PI;
+    // Pointing at the table's centre, like the others' arrows.
+    this.selfMarker.rotation.z = -Math.PI * 1.5;
     this.group.add(this.selfMarker);
 
     this.ringMat = new THREE.ShaderMaterial({
@@ -755,7 +756,7 @@ export class TableView {
       const mm = sv.marker.material as THREE.MeshBasicMaterial;
       mm.opacity = sv.markerK;
       mm.color.setRGB(3 - sv.markerHover * 2.2, 3, 3 - sv.markerHover * 2.4);
-      sv.marker.scale.setScalar(0.8 + sv.markerK * 0.3 + Math.sin(t * 5) * 0.06 * sv.markerK + sv.markerHover * 0.25);
+      sv.marker.scale.setScalar(1.05 + sv.markerK * 0.38 + Math.sin(t * 5) * 0.07 * sv.markerK + sv.markerHover * 0.3);
       sv.wardK = damp(sv.wardK, sv.wardOn ? 1 : 0, 4, dt);
       (sv.ward.material as THREE.MeshBasicMaterial).opacity = sv.wardK * (0.16 + Math.sin(t * 2.4) * 0.05);
       sv.ward.visible = sv.wardK > 0.01;
@@ -766,6 +767,7 @@ export class TableView {
     const sm = this.selfMarker.material as THREE.MeshBasicMaterial;
     sm.opacity = this.selfMarkerK;
     sm.color.setRGB(3 - this.selfMarkerHover * 2.2, 3, 3 - this.selfMarkerHover * 2.4);
+    this.selfMarker.scale.setScalar(1.05 + this.selfMarkerK * 0.38 + Math.sin(t * 5) * 0.07 * this.selfMarkerK + this.selfMarkerHover * 0.3);
     // Turn-order ring.
     this.orderSpin = damp(this.orderSpin, 0, 2.5, dt);
     this.orderFlash = damp(this.orderFlash, 0, 2, dt);

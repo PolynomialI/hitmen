@@ -91,7 +91,7 @@ export type EventBody =
   | { e: 'burn'; card: Card }
   | { e: 'copy'; player: PlayerId; card: Card; from: PlayerId }
   | { e: 'pass'; from: PlayerId; to: PlayerId; card: Card }
-  | { e: 'scry'; player: PlayerId; cards?: Card[]; ms: number }
+  | { e: 'scry'; player: PlayerId; cards?: Card[]; ms: number; /** How many cards are looked at (fewer than 3 near the end of the deck): public. */ count?: number }
   | { e: 'scryEnd'; player: PlayerId }
   | { e: 'shuffle'; by: PlayerId }
   | { e: 'reveal'; card: Card }

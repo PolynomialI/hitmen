@@ -131,7 +131,7 @@ Catalogue: `src/shared/cards.ts` (`CARD_DEFS`, deck mixes in `DECKS`, pool size 
 | Parry | parry | core | reaction | Cancel the card just played (parries chain) |
 | Dragon's Breath | breath | core | reaction | Burn the card just played: cancelled and shuffled back into the deck |
 | Misdirection | misdirect | core | reaction | Pick a new mark for a card that marks a player |
-| Scrying Orb | scry | core | turn | Secretly view the top 3 cards |
+| Scrying Orb | scry | core | turn | Secretly view the top 3 cards (fewer when fewer are left; everyone sees that count) |
 | Bounty | bounty | core | turn | End turn without drawing; the mark takes 2 turns (stacks) |
 | Slip Away | slip | core | turn | End turn without drawing |
 | Turnabout | turnabout | core | turn | End turn without drawing and reverse order of play |
@@ -141,7 +141,7 @@ Catalogue: `src/shared/cards.ts` (`CARD_DEFS`, deck mixes in `DECKS`, pool size 
 | Staged Brawl | feint | core | quick | A fake shuffle: everyone else sees a Tavern Brawl played and the shuffle, but the deck is not shuffled (the engine shows it as `brawl` to all but its player and teammates, `faceOf`; it is chained along with Tavern Brawls). Not in Winter Feast |
 | Looking Glass | glass | core | turn | Copy the last played card; if that was an Angel it can save you |
 | Shackles | shackles | core | turn | Chain the top discard's card type: nobody may play it for 3 turns |
-| Aegis | aegis | teams | turn | Ward a player; the next card that marks them fizzles |
+| Aegis | aegis | teams | turn | Shield yourself or a teammate: the next Bounty, Warband, Pickpocket or Mistletoe played on them does nothing |
 | Warband | warband | teams | turn | End turn without drawing; the rival you mark takes 3 turns |
 | Privateer | privateer | ranked | reaction | Take a copy of a card someone plays; if it is cancelled they take your Privateer |
 | Sands of Time | sands | ranked | turn | Take the top discard back into your hand |
@@ -167,9 +167,10 @@ enough to stay on screen (`NAME_TOP` in tableView.ts). Your hand is always sorte
 Nopes, Pickpockets, Mirrors, Chains, Shuffles, Fake Shuffles, Pulls from the bottom, then mode-only cards. A new card
 must also be added to `CARD_ORDER` (its face texture and Codex entry); the sims fail if either list misses a card.
 
-Knockouts: a gunshot throws the player out of the chair to the floor in a fraction of a second (flash, blood spray, the
-chair rocks), a beat on the floor, then the body, chair and cards shrink away and the living close up round the table,
-evenly spaced (`TableView.arrange`: three players → two exactly opposite). Spectating turns the table instead of moving the
+Knockouts: a gunshot (flash, blood spray) blows the player out of the chair, which goes over backwards; the body is
+thrown tumbling over the table and across the room and crashes down on the far side of the stage (always across your
+view; `slain` is 3.5 s). You yourself are hurled backwards out of your chair (the camera) before the fade. A beat
+after the landing the body, chair and cards shrink away and the living close up round the table, evenly spaced (`TableView.arrange`: three players → two exactly opposite). Spectating turns the table instead of moving the
 camera: the watched player takes the camera's chair (their chair and figure hidden, their cards held like your hand under
 a brown film), so every player and watcher always looks across the table at the stage.
 
@@ -179,6 +180,11 @@ a short pull (`DRAW_HAND`). Every other event is about a quarter shorter than it
 animations a third faster to match (`MATCH_SPEED`). Timers: turn 30 s, reaction 1.8 s, Scrying Orb 7 s, rescue 6.5 s,
 hide 10 s, give 7 s. The host refuses actions until the last event's time has passed; the screen tracks that time
 (`hostFreeAt`) and sends a quick click the moment the table is free instead of having it refused.
+
+Cues: the reaction (Nope) window shows a shrinking ring with seconds above your hand (`nopeEl`); picking a mark slides
+your hand below the screen so your own seat can be clicked; when you draw the Hooded Hand the cards that can save you
+(Angels, and a Looking Glass when the last played card is an Angel) glow white with a halo and the rest go dark
+(`HandView.spotlight`). The turn clock never laps the table when the same player gets another turn.
 
 ## Modes (Play menu at the notice board)
 
