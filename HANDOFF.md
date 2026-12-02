@@ -140,7 +140,7 @@ Catalogue: `src/shared/cards.ts` (`CARD_DEFS`, deck mixes in `DECKS`, pool size 
 | Tavern Brawl | brawl | core | quick | Shuffle the deck, any time, even on others' turns |
 | Staged Brawl | feint | core | quick | A fake shuffle: everyone else sees a Tavern Brawl played and the shuffle, but the deck is not shuffled (the engine shows it as `brawl` to all but its player and teammates, `faceOf`; it is chained along with Tavern Brawls). Not in Winter Feast |
 | Looking Glass | glass | core | turn | Copy the last played card; if that was an Angel it can save you |
-| Shackles | shackles | core | turn | Chain the top discard's card type: nobody may play it for 3 turns |
+| Shackles | shackles | core | quick | Chain the top discard's card type: nobody may play it for 3 turns |
 | Aegis | aegis | teams | turn | Shield yourself or a teammate: the next Bounty, Warband, Pickpocket or Mistletoe played on them does nothing |
 | Warband | warband | teams | turn | End turn without drawing; the rival you mark takes 3 turns |
 | Privateer | privateer | ranked | reaction | Take a copy of a card someone plays; if it is cancelled they take your Privateer |
@@ -152,6 +152,8 @@ Rules: each player starts with 1 Angel + action cards; the deck holds the rest o
 spare Angels: about 15 cards per player once the hands are dealt (`DECK_PER_PLAYER`: 30 in a duel, 45 at three,
 60 at four). Play any number of cards, then draw to end your turn. After every played card there is a 1.8 s reaction
 window (any player may react; "hold" extends it once per player). Death's odds = Hands in deck / cards in deck.
+A bolt card (`quick`: Tavern/Staged Brawl, Shackles, Yule Log) may be played by anyone whenever no card is pending,
+also on someone else's turn; doing so gives the player whose turn it is their full 30 s again (a `clock` event).
 
 Card art (`art/refIcons.ts`): Shackles, Parry, Tavern/Staged Brawl, Dragon's Breath, Slip Away, Looking Glass,
 Pickpocket, Scrying Orb, Misdirection, Turnabout and Back Door are drawn after the owner's screenshots (flat white icons,
@@ -170,7 +172,7 @@ must also be added to `CARD_ORDER` (its face texture and Codex entry); the sims 
 Knockouts: a gunshot (flash, blood spray) blows the player out of the chair, which goes over backwards; the body is
 thrown tumbling over the table and across the room and crashes down on the far side of the stage (always across your
 view; `slain` is 3.5 s). You yourself are hurled backwards out of your chair (the camera) before the fade. A beat
-after the landing the body, chair and cards shrink away and the living close up round the table, evenly spaced (`TableView.arrange`: three players → two exactly opposite). Spectating turns the table instead of moving the
+after the landing the body, chair and cards shrink away (the Hooded Hand that killed them goes down on the pile) and the living close up round the table, evenly spaced (`TableView.arrange`: three players → two exactly opposite). Spectating turns the table instead of moving the
 camera: the watched player takes the camera's chair (their chair and figure hidden, their cards held like your hand under
 a brown film), so every player and watcher always looks across the table at the stage.
 

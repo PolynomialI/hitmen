@@ -214,6 +214,32 @@ for (const mode of ['original', 'scrimmage', 'teams', 'winter', 'ranked'] as Gam
   assert(seen.B?.count === 2 && seen.B.cards === undefined, 'B sees two cards being looked at (not which): ' + JSON.stringify(seen.B));
   console.log('rules: Scrying Orb with two cards left shows two', JSON.stringify(seen));
 }
+// ---- Bolt cards on someone else's turn: B shuffles and chains during A's turn, and A's timer starts over each time.
+{
+  const seats: SeatInfo[] = ['A', 'B'].map((id, i) => ({ id, name: id, isBot: false, seat: i, epithet: '', cloak: '#000' }));
+  const host = new Host({ mode: 'original', deck: 'original', seed: 9, ...DEFAULT_TIMERS, handSize: 5 }, seats, { first: 'A', hands: { A: ['slip'], B: ['brawl', 'shackles', 'scry'] }, deck: ['slip', 'slip', 'slip', 'hand'] });
+  const clocks: number[] = [];
+  host.listen('A', (e) => e.e === 'clock' && clocks.push(e.ms));
+  let now = 0;
+  host.start(now);
+  const E = host.engine;
+  const settle = () => { for (let i = 0; i < 4000 && !(E.phase === 'turn' && !E.view('A', now).busy); i++) host.tick((now += 50)); };
+  settle();
+  assert(E.current.id === 'A', 'A starts');
+  const B = E.player('B')!;
+  assert(!host.act('B', { t: 'play', cardId: B.hand.find((c) => c.type === 'scry')!.id }, now).ok, 'B cannot play a turn card on A\'s turn');
+  host.tick((now += 25_000)); // A has 5 s left
+  assert(host.act('B', { t: 'play', cardId: B.hand.find((c) => c.type === 'brawl')!.id }, now).ok, 'B shuffles on A\'s turn');
+  settle();
+  assert(E.current.id === 'A' && E.phase === 'turn', 'still A\'s turn');
+  assert(E.deadline! - now > 29_000, 'A has the full 30 s again: ' + (E.deadline! - now));
+  host.tick((now += 20_000));
+  assert(host.act('B', { t: 'play', cardId: B.hand.find((c) => c.type === 'shackles')!.id }, now).ok, 'B plays Shackles on A\'s turn');
+  settle();
+  assert(E.deadline! - now > 29_000, 'and again after the Shackles: ' + (E.deadline! - now));
+  assert(clocks.length === 2 && clocks.every((ms) => ms === 30_000), 'A is told twice: ' + JSON.stringify(clocks));
+  console.log('rules: bolt cards off-turn reset the turn timer', JSON.stringify(clocks));
+}
 // ---- Every card has a face (CARD_ORDER builds the textures and the Codex) and a place in a sorted hand.
 for (const t of Object.keys(CARD_DEFS) as CardType[]) {
   assert(CARD_ORDER.includes(t), `${t} is missing from CARD_ORDER (it would have no face texture)`);

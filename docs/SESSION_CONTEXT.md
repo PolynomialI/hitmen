@@ -261,6 +261,13 @@ Second chat:
     All done as asked; the scry event carries a `count` so onlookers see 1-2 cards too. The thrown body always lands on
     the far side of the stage so the whole flight crosses your view (a throw straight away from the table left the
     screen at once).
+41. > In Hooded Hand: the lightning bolt on a card means the card can be played on any turn by anyone, like I should be
+    > able to shuffle the deck at any time and it should reset the current turn player's timer. The chain should also
+    > have lightning. Also after a person dies (I think when the first person dies in a three player game), the hooded
+    > hand card gets stuck on top of the played card deck.
+    Bolt cards were already playable on others' turns (whenever no card is pending); now that resets the current
+    player's timer to the full 30 s. Shackles is a bolt card. The stuck card: the screen never put away the Hand that
+    killed a player (it hung over the pile, later cards landed under it); it now goes down on the pile.
 
 ## How work was verified
 

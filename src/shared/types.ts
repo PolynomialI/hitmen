@@ -82,6 +82,8 @@ export type EventBody =
   | { e: 'deal'; to: PlayerId; card?: Card }
   | { e: 'intro' }
   | { e: 'turn'; player: PlayerId; turnsLeft: number; ms: number | null }
+  /** The current player's turn timer starts over (a bolt card was played on their turn by someone else). */
+  | { e: 'clock'; player: PlayerId; ms: number }
   | { e: 'play'; player: PlayerId; card: Card; effect: CardType; target?: PlayerId }
   | { e: 'window'; ms: number }
   | { e: 'parry'; player: PlayerId; card: Card; cancelled: boolean; burned: boolean }

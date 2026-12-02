@@ -856,6 +856,12 @@ export class MatchScreen implements Screen {
         return this.onIntro();
       case 'turn':
         return this.onTurn(ev.player, ev.turnsLeft, ev.ms, dur);
+      case 'clock':
+        if (ev.player === this.current) {
+          this.turnLen = ev.ms;
+          this.turnEnd = performance.now() + ev.ms;
+        }
+        return;
       case 'play':
         return this.onPlay(ev.player, ev.card, ev.effect, ev.target);
       case 'window':
@@ -1849,6 +1855,19 @@ export class MatchScreen implements Screen {
     await tweens.wait(0.35);
     audio.play('gunshot');
     app.rig.shake(mine ? 0.1 : 0.04);
+    // The Hooded Hand that came for them goes down on the pile (where the engine discards it) instead of being left
+    // hanging over the table.
+    const doom = this.doomed === player ? this.doomMesh : null;
+    if (doom) {
+      this.doomMesh = null;
+      this.doomed = null;
+      doom.setVariant('pile');
+      const slot = this.table.pileSlot();
+      void this.fly(doom.root, () => slot, 0.4, { arc: 0.08, ease: ease.inQuad }).then(() => {
+        audio.play('place');
+        this.table.pushPile(doom);
+      });
+    }
     if (mine) {
       // Your hand drops, the room tips over as you fall, and it all goes dark.
       const myCards = this.hand.cards.splice(0);

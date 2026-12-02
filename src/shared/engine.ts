@@ -69,6 +69,8 @@ export class Engine {
   busyUntil = 0;
   deadline: number | null = null;
   private turnBank: number | null = null;
+  /** A bolt card was played on someone else's turn: the current player gets their full time back. */
+  private clockReset = false;
   private nextId = 1;
   private seq = 0;
   private out: GameEvent[] = [];
@@ -234,6 +236,7 @@ export class Engine {
     this.phase = 'turn';
     this.pending = null;
     this.turnBank = null;
+    this.clockReset = false;
     if (this.lock) {
       this.lock.turns--;
       if (this.lock.turns <= 0) {
@@ -252,9 +255,14 @@ export class Engine {
     this.pending = null;
     this.give = null;
     const bank = this.turnBank;
+    const reset = this.clockReset;
     this.turnBank = null;
+    this.clockReset = false;
     if (this.cfg.turnMs == null) this.deadline = null;
-    else this.deadline = this.busyUntil + Math.max(6000, bank ?? this.cfg.turnMs);
+    else if (reset) {
+      this.deadline = this.busyUntil + this.cfg.turnMs;
+      this.emit({ e: 'clock', player: this.current.id, ms: this.cfg.turnMs });
+    } else this.deadline = this.busyUntil + Math.max(6000, bank ?? this.cfg.turnMs);
   }
 
   private bankTurn(): void {
@@ -318,6 +326,8 @@ export class Engine {
           target = t.id;
         }
         this.bankTurn();
+        // Only bolt cards can be played on someone else's turn; doing so restarts that player's turn timer.
+        if (!mine) this.clockReset = true;
         removeCard(p.hand, card.id);
         this.discard.push(card);
         p.stats.played++;
